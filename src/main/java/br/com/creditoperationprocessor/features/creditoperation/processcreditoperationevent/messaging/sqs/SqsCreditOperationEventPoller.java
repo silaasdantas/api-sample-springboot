@@ -20,6 +20,7 @@ public class SqsCreditOperationEventPoller {
     private final SqsClient sqsClient;
     private final AwsProperties properties;
     private final ProcessCreditOperationEventConsumer consumer;
+    private volatile String resolvedQueueUrl;
 
     public SqsCreditOperationEventPoller(
             SqsClient sqsClient,
@@ -69,9 +70,15 @@ public class SqsCreditOperationEventPoller {
     }
 
     private String queueUrl() {
-        if (properties.sqs().queueUrl() != null && !properties.sqs().queueUrl().isBlank()) {
-            return properties.sqs().queueUrl();
+        var queueUrl = resolvedQueueUrl;
+        if (queueUrl != null) {
+            return queueUrl;
         }
-        return sqsClient.getQueueUrl(request -> request.queueName(properties.sqs().queueName())).queueUrl();
+        if (properties.sqs().queueUrl() != null && !properties.sqs().queueUrl().isBlank()) {
+            resolvedQueueUrl = properties.sqs().queueUrl();
+            return resolvedQueueUrl;
+        }
+        resolvedQueueUrl = sqsClient.getQueueUrl(request -> request.queueName(properties.sqs().queueName())).queueUrl();
+        return resolvedQueueUrl;
     }
 }

@@ -20,10 +20,14 @@ public class CreditOperationEventValidator {
     }
 
     public CreditOperationEvent parseAndValidate(String rawPayload) {
+        var event = parse(rawPayload);
+        validate(event);
+        return event;
+    }
+
+    public CreditOperationEvent parse(String rawPayload) {
         try {
-            var event = objectMapper.readValue(rawPayload, CreditOperationEvent.class);
-            validate(event);
-            return event;
+            return objectMapper.readValue(rawPayload, CreditOperationEvent.class);
         } catch (IOException exception) {
             throw new InvalidEventException("Invalid event JSON");
         }

@@ -24,7 +24,7 @@ public class DynamoDbConfig {
             builder.credentialsProvider(StaticCredentialsProvider.create(
                     AwsBasicCredentials.create(properties.credentials().accessKey(), properties.credentials().secretKey())));
         } else {
-            builder.credentialsProvider(DefaultCredentialsProvider.create());
+            builder.credentialsProvider(DefaultCredentialsProvider.builder().build());
         }
 
         return builder.build();

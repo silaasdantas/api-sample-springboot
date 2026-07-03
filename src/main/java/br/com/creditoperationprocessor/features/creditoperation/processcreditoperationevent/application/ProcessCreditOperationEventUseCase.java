@@ -12,6 +12,7 @@ import br.com.creditoperationprocessor.shared.exception.OutOfOrderEventException
 import java.time.Duration;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 
 @Service
 public class ProcessCreditOperationEventUseCase {
@@ -32,19 +33,26 @@ public class ProcessCreditOperationEventUseCase {
         this.mapper = new CreditOperationEventMapper();
     }
 
-    public ProcessingStatus execute(ProcessCreditOperationEventCommand command) {
+    public ProcessCreditOperationEventResult execute(ProcessCreditOperationEventCommand command) {
         var startedAt = Instant.now();
         CreditOperationEvent event;
 
         try {
-            event = validator.parseAndValidate(command.rawPayload());
+            event = validator.parse(command.rawPayload());
         } catch (InvalidEventException exception) {
-            return ProcessingStatus.REJECTED_INVALID_CONTRACT;
+            return ProcessCreditOperationEventResult.withoutEvent(ProcessingStatus.FAILED_RETRYABLE, command.messageId());
+        }
+
+        try {
+            validator.validate(event);
+        } catch (InvalidEventException exception) {
+            persistRejection(command, event, ProcessingStatus.REJECTED_INVALID_CONTRACT, startedAt, exception.getMessage());
+            return result(ProcessingStatus.REJECTED_INVALID_CONTRACT, event, command);
         }
 
         var existingProcessing = repository.findProcessing(event.eventId());
         if (existingProcessing.isPresent() && existingProcessing.get().statusProcessamento().isFinal()) {
-            return existingProcessing.get().statusProcessamento();
+            return result(existingProcessing.get().statusProcessamento(), event, command);
         }
 
         try {
@@ -57,7 +65,7 @@ public class ProcessCreditOperationEventUseCase {
                 var state = mapper.newState(event, now);
                 var history = mapper.history(event, null, now);
                 repository.persistPendingEvent(state, history, processing);
-                return ProcessingStatus.PROCESSED;
+                return result(ProcessingStatus.PROCESSED, event, command);
             }
 
             var currentState = current.orElseThrow(() -> new OutOfOrderEventException("Current state not found"));
@@ -65,13 +73,42 @@ public class ProcessCreditOperationEventUseCase {
             var nextState = mapper.nextState(currentState, event, now);
             var history = mapper.history(event, currentState.statusAtual(), now);
             repository.persistStatusTransition(currentState, nextState, history, processing);
-            return ProcessingStatus.PROCESSED;
+            return result(ProcessingStatus.PROCESSED, event, command);
         } catch (OutOfOrderEventException exception) {
             persistRejection(command, event, ProcessingStatus.REJECTED_OUT_OF_ORDER, startedAt, exception.getMessage());
-            return ProcessingStatus.REJECTED_OUT_OF_ORDER;
+            return result(ProcessingStatus.REJECTED_OUT_OF_ORDER, event, command);
         } catch (InvalidEventException exception) {
             persistRejection(command, event, ProcessingStatus.REJECTED_INVALID_TRANSITION, startedAt, exception.getMessage());
-            return ProcessingStatus.REJECTED_INVALID_TRANSITION;
+            return result(ProcessingStatus.REJECTED_INVALID_TRANSITION, event, command);
+        } catch (ConditionalCheckFailedException exception) {
+            var processing = repository.findProcessing(event.eventId());
+            if (processing.isPresent() && processing.get().statusProcessamento().isFinal()) {
+                return result(processing.get().statusProcessamento(), event, command);
+            }
+            persistRejection(command, event, ProcessingStatus.REJECTED_OUT_OF_ORDER, startedAt, "DynamoDB condition failed while applying event");
+            return result(ProcessingStatus.REJECTED_OUT_OF_ORDER, event, command);
+        }
+    }
+
+    public ProcessCreditOperationEventResult recordRetryableFailure(
+            ProcessCreditOperationEventCommand command,
+            String failureReason
+    ) {
+        var startedAt = Instant.now();
+        try {
+            var event = validator.parse(command.rawPayload());
+            repository.persistRetryableFailure(processingRecord(
+                    command,
+                    event,
+                    ProcessingStatus.FAILED_RETRYABLE,
+                    startedAt,
+                    Instant.now(),
+                    failureReason,
+                    null
+            ));
+            return result(ProcessingStatus.FAILED_RETRYABLE, event, command);
+        } catch (RuntimeException exception) {
+            return ProcessCreditOperationEventResult.withoutEvent(ProcessingStatus.FAILED_RETRYABLE, command.messageId());
         }
     }
 
@@ -111,6 +148,20 @@ public class ProcessCreditOperationEventUseCase {
                 mapper.payloadHash(command.rawPayload()),
                 event.source(),
                 finishedAt.plus(Duration.ofDays(7)).getEpochSecond()
+        );
+    }
+
+    private ProcessCreditOperationEventResult result(
+            ProcessingStatus status,
+            CreditOperationEvent event,
+            ProcessCreditOperationEventCommand command
+    ) {
+        return new ProcessCreditOperationEventResult(
+                status,
+                event.eventId(),
+                event.correlationId(),
+                event.idOperacao(),
+                command.messageId()
         );
     }
 }

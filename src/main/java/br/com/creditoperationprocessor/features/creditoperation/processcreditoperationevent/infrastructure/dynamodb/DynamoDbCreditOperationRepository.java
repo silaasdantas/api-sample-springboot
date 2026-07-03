@@ -19,9 +19,9 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Put;
-import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 
 @Repository
@@ -139,14 +139,71 @@ public class DynamoDbCreditOperationRepository implements CreditOperationReposit
     @Override
     public void persistRejectedProcessing(CreditOperationProcessingRecord processingRecord) {
         try {
-            dynamoDbClient.putItem(PutItemRequest.builder()
-                    .tableName(processingTable)
-                    .item(processingItem(processingRecord))
-                    .conditionExpression("attribute_not_exists(PK)")
-                    .build());
+            putOrReplaceRetryableProcessing(processingRecord);
         } catch (ConditionalCheckFailedException ignored) {
             // Duplicate events are final records and must not mutate state.
         }
+    }
+
+    @Override
+    public void persistRetryableFailure(CreditOperationProcessingRecord processingRecord) {
+        var values = processingUpdateValues(processingRecord);
+        values.put(":retryableStatus", s(ProcessingStatus.FAILED_RETRYABLE.name()));
+        var names = processingAttributeNames();
+        dynamoDbClient.updateItem(UpdateItemRequest.builder()
+                .tableName(processingTable)
+                .key(Map.of("PK", s(eventPk(processingRecord.eventId())), "SK", s(PROCESSING_SK)))
+                .updateExpression(processingUpdateExpression())
+                .conditionExpression("attribute_not_exists(PK) OR #status = :retryableStatus")
+                .expressionAttributeNames(names)
+                .expressionAttributeValues(values)
+                .build());
+    }
+
+    private void putOrReplaceRetryableProcessing(CreditOperationProcessingRecord processingRecord) {
+        var values = processingUpdateValues(processingRecord);
+        values.put(":retryableStatus", s(ProcessingStatus.FAILED_RETRYABLE.name()));
+        var names = processingAttributeNames();
+        dynamoDbClient.updateItem(UpdateItemRequest.builder()
+                .tableName(processingTable)
+                .key(Map.of("PK", s(eventPk(processingRecord.eventId())), "SK", s(PROCESSING_SK)))
+                .updateExpression(processingUpdateExpression())
+                .conditionExpression("attribute_not_exists(PK) OR #status = :retryableStatus")
+                .expressionAttributeNames(names)
+                .expressionAttributeValues(values)
+                .build());
+    }
+
+    private Map<String, AttributeValue> processingUpdateValues(CreditOperationProcessingRecord processingRecord) {
+        var values = new HashMap<String, AttributeValue>();
+        values.put(":eventId", s(processingRecord.eventId()));
+        values.put(":correlationId", s(processingRecord.correlationId()));
+        values.put(":idOperacao", s(processingRecord.idOperacao()));
+        values.put(":idCliente", s(processingRecord.idCliente()));
+        values.put(":messageId", sOrEmpty(processingRecord.messageId()));
+        values.put(":status", s(processingRecord.statusProcessamento().name()));
+        values.put(":receivedAt", s(processingRecord.receivedAt().toString()));
+        values.put(":startedAt", s(processingRecord.processingStartedAt().toString()));
+        values.put(":finishedAt", s(processingRecord.processingFinishedAt().toString()));
+        values.put(":durationMs", n(processingRecord.processingDurationMs()));
+        values.put(":attempt", n(processingRecord.attempt()));
+        values.put(":failureReason", sOrEmpty(processingRecord.failureReason()));
+        values.put(":rejectionReason", sOrEmpty(processingRecord.rejectionReason()));
+        values.put(":payloadHash", s(processingRecord.payloadHash()));
+        values.put(":source", s(processingRecord.source()));
+        values.put(":expiresAt", n(processingRecord.expiresAt()));
+        return values;
+    }
+
+    private String processingUpdateExpression() {
+        return "SET eventId = :eventId, correlationId = :correlationId, idOperacao = :idOperacao, idCliente = :idCliente, messageId = :messageId, #status = :status, receivedAt = :receivedAt, processingStartedAt = :startedAt, processingFinishedAt = :finishedAt, processingDurationMs = :durationMs, attempt = :attempt, failureReason = :failureReason, rejectionReason = :rejectionReason, payloadHash = :payloadHash, #source = :source, expiresAt = :expiresAt";
+    }
+
+    private Map<String, String> processingAttributeNames() {
+        return Map.of(
+                "#status", "statusProcessamento",
+                "#source", "source"
+        );
     }
 
     private CreditOperationState toState(Map<String, AttributeValue> item) {
@@ -259,6 +316,10 @@ public class DynamoDbCreditOperationRepository implements CreditOperationReposit
 
     private static AttributeValue s(String value) {
         return AttributeValue.builder().s(value).build();
+    }
+
+    private static AttributeValue sOrEmpty(String value) {
+        return AttributeValue.builder().s(value == null ? "" : value).build();
     }
 
     private static AttributeValue n(Number value) {

@@ -3,6 +3,7 @@ package br.com.creditoperationprocessor.features.creditoperation.processcreditop
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.creditoperationprocessor.features.creditoperation.processcreditoperationevent.application.ProcessCreditOperationEventCommand;
+import br.com.creditoperationprocessor.features.creditoperation.processcreditoperationevent.application.ProcessCreditOperationEventResult;
 import br.com.creditoperationprocessor.features.creditoperation.processcreditoperationevent.application.ProcessCreditOperationEventUseCase;
 import br.com.creditoperationprocessor.features.creditoperation.processcreditoperationevent.contract.CreditOperationEventValidator;
 import br.com.creditoperationprocessor.features.creditoperation.processcreditoperationevent.domain.CreditOperationStatusTransitionPolicy;
@@ -31,6 +32,7 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.BillingMode;
 import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
 import software.amazon.awssdk.services.dynamodb.model.KeyType;
+import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
@@ -48,6 +50,7 @@ class CreditOperationLocalStackIntegrationTest {
     private static SqsCreditOperationEventPoller poller;
 
     @BeforeAll
+    @SuppressWarnings("resource")
     static void setup() {
         Assumptions.assumeTrue(DockerClientFactory.instance().isDockerAvailable(), "Docker is required for LocalStack integration test");
 
@@ -70,7 +73,8 @@ class CreditOperationLocalStackIntegrationTest {
         createTable(PROCESSING_TABLE);
         sqsClient.createQueue(request -> request.queueName(QUEUE).attributesWithStrings(Map.of(
                 "FifoQueue", "true",
-                "ContentBasedDeduplication", "false"
+                "ContentBasedDeduplication", "false",
+                "VisibilityTimeout", "1"
         )));
 
         properties = new AwsProperties(
@@ -95,13 +99,19 @@ class CreditOperationLocalStackIntegrationTest {
 
     @AfterAll
     static void tearDown() {
+        if (sqsClient != null) {
+            sqsClient.close();
+        }
+        if (dynamoDbClient != null) {
+            dynamoDbClient.close();
+        }
         if (localStack != null) {
-            localStack.stop();
+            localStack.close();
         }
     }
 
     @Test
-    void processesPendingEventAndKeepsIdempotency() {
+    void processesPendingTransitionDuplicateAndOutOfOrderEvents() {
         var queueUrl = sqsClient.getQueueUrl(request -> request.queueName(QUEUE)).queueUrl();
 
         sqsClient.sendMessage(request -> request
@@ -112,7 +122,7 @@ class CreditOperationLocalStackIntegrationTest {
 
         poller.poll();
 
-        var secondStatus = useCase.execute(new ProcessCreditOperationEventCommand(
+        var secondResult = useCase.execute(new ProcessCreditOperationEventCommand(
                 CreditOperationTestData.validPendingJson(),
                 "redelivered-message",
                 "redelivered-receipt",
@@ -120,7 +130,7 @@ class CreditOperationLocalStackIntegrationTest {
                 Instant.now()
         ));
 
-        assertThat(secondStatus).isEqualTo(ProcessingStatus.PROCESSED);
+        assertThat(secondResult.status()).isEqualTo(ProcessingStatus.PROCESSED);
 
         var current = dynamoDbClient.getItem(request -> request
                 .tableName(OPERATION_TABLE)
@@ -136,12 +146,104 @@ class CreditOperationLocalStackIntegrationTest {
         assertThat(current.item().get("statusAtual").s()).isEqualTo("PENDENTE");
         assertThat(history.item()).containsKey("statusNovo");
         assertThat(processing.item().get("statusProcessamento").s()).isEqualTo("PROCESSED");
+        assertThat(statusHistoryCount(CreditOperationTestData.OPERATION_ID)).isEqualTo(1);
 
         var remainingMessages = sqsClient.receiveMessage(request -> request
                 .queueUrl(queueUrl)
                 .waitTimeSeconds(1)
                 .maxNumberOfMessages(1)).messages();
         assertThat(remainingMessages).isEmpty();
+
+        var transitionEventId = "4fa85f64-5717-4562-b3fc-2c963f66afa6";
+        var transitionPayload = transitionJson(transitionEventId);
+        sqsClient.sendMessage(request -> request
+                .queueUrl(queueUrl)
+                .messageGroupId(CreditOperationTestData.OPERATION_ID)
+                .messageDeduplicationId(transitionEventId)
+                .messageBody(transitionPayload));
+
+        poller.poll();
+
+        current = dynamoDbClient.getItem(request -> request
+                .tableName(OPERATION_TABLE)
+                .key(Map.of("PK", s("OPERATION#" + CreditOperationTestData.OPERATION_ID), "SK", s("CURRENT"))));
+        var transitionHistory = dynamoDbClient.getItem(request -> request
+                .tableName(OPERATION_TABLE)
+                .key(Map.of("PK", s("OPERATION#" + CreditOperationTestData.OPERATION_ID), "SK", s("STATUS_HISTORY#2#" + transitionEventId))));
+        assertThat(current.item().get("statusAtual").s()).isEqualTo("EM_ANALISE");
+        assertThat(transitionHistory.item().get("statusNovo").s()).isEqualTo("EM_ANALISE");
+        assertThat(statusHistoryCount(CreditOperationTestData.OPERATION_ID)).isEqualTo(2);
+
+        var duplicateResult = useCase.execute(new ProcessCreditOperationEventCommand(
+                transitionPayload,
+                "duplicate-message",
+                "duplicate-receipt",
+                2,
+                Instant.now()
+        ));
+        assertThat(duplicateResult.status()).isEqualTo(ProcessingStatus.PROCESSED);
+        assertThat(statusHistoryCount(CreditOperationTestData.OPERATION_ID)).isEqualTo(2);
+
+        var outOfOrderEventId = "5fa85f64-5717-4562-b3fc-2c963f66afa6";
+        var outOfOrderPayload = outOfOrderJson(outOfOrderEventId);
+        sqsClient.sendMessage(request -> request
+                .queueUrl(queueUrl)
+                .messageGroupId(CreditOperationTestData.OPERATION_ID)
+                .messageDeduplicationId(outOfOrderEventId)
+                .messageBody(outOfOrderPayload));
+
+        poller.poll();
+
+        current = dynamoDbClient.getItem(request -> request
+                .tableName(OPERATION_TABLE)
+                .key(Map.of("PK", s("OPERATION#" + CreditOperationTestData.OPERATION_ID), "SK", s("CURRENT"))));
+        var rejectedProcessing = dynamoDbClient.getItem(request -> request
+                .tableName(PROCESSING_TABLE)
+                .key(Map.of("PK", s("EVENT#" + outOfOrderEventId), "SK", s("PROCESSING"))));
+        var invalidHistory = dynamoDbClient.getItem(request -> request
+                .tableName(OPERATION_TABLE)
+                .key(Map.of("PK", s("OPERATION#" + CreditOperationTestData.OPERATION_ID), "SK", s("STATUS_HISTORY#2#" + outOfOrderEventId))));
+        assertThat(current.item().get("statusAtual").s()).isEqualTo("EM_ANALISE");
+        assertThat(rejectedProcessing.item().get("statusProcessamento").s()).isEqualTo("REJECTED_OUT_OF_ORDER");
+        assertThat(invalidHistory.hasItem()).isFalse();
+        assertThat(statusHistoryCount(CreditOperationTestData.OPERATION_ID)).isEqualTo(2);
+    }
+
+    @Test
+    void retryableFailureDoesNotDeleteSqsMessage() throws Exception {
+        var queueUrl = sqsClient.getQueueUrl(request -> request.queueName(QUEUE)).queueUrl();
+        var eventId = "6fa85f64-5717-4562-b3fc-2c963f66afa6";
+        var payload = CreditOperationTestData.validPendingJson().replace(CreditOperationTestData.EVENT_ID, eventId);
+        sqsClient.sendMessage(request -> request
+                .queueUrl(queueUrl)
+                .messageGroupId(CreditOperationTestData.OPERATION_ID)
+                .messageDeduplicationId(eventId)
+                .messageBody(payload));
+
+        var retryableUseCase = org.mockito.Mockito.mock(ProcessCreditOperationEventUseCase.class);
+        org.mockito.Mockito.when(retryableUseCase.execute(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new ProcessCreditOperationEventResult(
+                        ProcessingStatus.FAILED_RETRYABLE,
+                        eventId,
+                        CreditOperationTestData.CORRELATION_ID,
+                        CreditOperationTestData.OPERATION_ID,
+                        "message"
+                ));
+
+        new SqsCreditOperationEventPoller(
+                sqsClient,
+                properties,
+                new ProcessCreditOperationEventConsumer(retryableUseCase, sqsClient, properties)
+        ).poll();
+
+        Thread.sleep(1500);
+
+        var messages = sqsClient.receiveMessage(request -> request
+                .queueUrl(queueUrl)
+                .waitTimeSeconds(1)
+                .maxNumberOfMessages(1)).messages();
+        assertThat(messages).hasSize(1);
+        sqsClient.deleteMessage(request -> request.queueUrl(queueUrl).receiptHandle(messages.getFirst().receiptHandle()));
     }
 
     private static void createTable(String tableName) {
@@ -160,5 +262,32 @@ class CreditOperationLocalStackIntegrationTest {
 
     private static AttributeValue s(String value) {
         return AttributeValue.builder().s(value).build();
+    }
+
+    private long statusHistoryCount(String operationId) {
+        return dynamoDbClient.query(QueryRequest.builder()
+                .tableName(OPERATION_TABLE)
+                .keyConditionExpression("PK = :pk AND begins_with(SK, :sk)")
+                .expressionAttributeValues(Map.of(
+                        ":pk", s("OPERATION#" + operationId),
+                        ":sk", s("STATUS_HISTORY#")
+                ))
+                .build()).count();
+    }
+
+    private String transitionJson(String eventId) {
+        return CreditOperationTestData.validPendingJson()
+                .replace(CreditOperationTestData.EVENT_ID, eventId)
+                .replace("\"status\": \"PENDENTE\"", "\"statusAnteriorEsperado\": \"PENDENTE\",\n  \"status\": \"EM_ANALISE\"")
+                .replace("\"sequenciaStatus\": 1", "\"sequenciaStatus\": 2")
+                .replace("\"reason\": \"Solicitacao criada\"", "\"reason\": \"Solicitacao enviada para analise\"");
+    }
+
+    private String outOfOrderJson(String eventId) {
+        return CreditOperationTestData.validPendingJson()
+                .replace(CreditOperationTestData.EVENT_ID, eventId)
+                .replace("\"status\": \"PENDENTE\"", "\"statusAnteriorEsperado\": \"PENDENTE\",\n  \"status\": \"APROVADA\"")
+                .replace("\"sequenciaStatus\": 1", "\"sequenciaStatus\": 2")
+                .replace("\"reason\": \"Solicitacao criada\"", "\"reason\": \"Aprovacao fora de ordem\"");
     }
 }

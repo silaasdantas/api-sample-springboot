@@ -25,4 +25,6 @@ public interface CreditOperationRepository {
     );
 
     void persistRejectedProcessing(CreditOperationProcessingRecord processingRecord);
+
+    void persistRetryableFailure(CreditOperationProcessingRecord processingRecord);
 }
