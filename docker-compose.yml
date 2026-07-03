@@ -1,0 +1,16 @@
+services:
+  localstack:
+    image: localstack/localstack:3.8.1
+    container_name: credit-operation-localstack
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: sqs,dynamodb
+      AWS_DEFAULT_REGION: us-east-1
+      DEBUG: "0"
+    volumes:
+      - "./localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro"
+      - "localstack-data:/var/lib/localstack"
+
+volumes:
+  localstack-data:

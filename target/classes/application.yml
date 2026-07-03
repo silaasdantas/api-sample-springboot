@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: credit-operation-processor
+  profiles:
+    default: local
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+aws:
+  region: ${AWS_REGION:us-east-1}
+  sqs:
+    queue-name: sqs-monitoring-credit-operation.fifo
+    dlq-name: sqs-monitoring-credit-operation-dlq.fifo
+    visibility-timeout-seconds: 60
+    max-receive-count: 5
+    message-retention-period-days: 4
+  dynamodb:
+    credit-operation-table: credit-operation-${ENV:local}
+    credit-operation-processing-table: credit-operation-processing-${ENV:local}
+    processing-ttl-days: ${PROCESSING_TTL_DAYS:7}
