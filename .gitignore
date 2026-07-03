@@ -60,3 +60,4 @@ localstack-data/
 tmp/
 temp/
 .cache/
+target/maven-status/

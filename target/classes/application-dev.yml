@@ -1,9 +1,0 @@
-aws:
-  region: ${AWS_REGION}
-  sqs:
-    queue-url: ${CREDIT_OPERATION_QUEUE_URL}
-    dlq-url: ${CREDIT_OPERATION_DLQ_URL}
-  dynamodb:
-    credit-operation-table: ${CREDIT_OPERATION_TABLE}
-    credit-operation-processing-table: ${CREDIT_OPERATION_PROCESSING_TABLE}
-    processing-ttl-days: 30

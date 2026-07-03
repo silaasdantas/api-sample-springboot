@@ -1,7 +1,0 @@
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\application\ProcessCreditOperationEventUseCaseTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\contract\CreditOperationEventValidatorTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\domain\CreditOperationStatusTransitionPolicyTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\integration\CreditOperationLocalStackIntegrationTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\messaging\sqs\ProcessCreditOperationEventConsumerTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\messaging\sqs\SqsCreditOperationEventPollerTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\testsupport\CreditOperationTestData.java
