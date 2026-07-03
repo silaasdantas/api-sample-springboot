@@ -63,9 +63,7 @@ A decisao arquitetural esperada e:
 
 TODO: definir estrategia concreta de ack/delete conforme biblioteca de SQS escolhida.
 
-## Componentes esperados
-
-Os nomes abaixo sao conceituais e nao representam classes ja existentes.
+## Componentes
 
 - Consumer SQS FIFO: recebe mensagens e preserva correlation id.
 - Validador de contrato: valida estrutura e semantica minima do evento.
@@ -84,8 +82,6 @@ Estrutura Java esperada:
 - `src/main/java/br/com/creditoperationprocessor/shared/`
 - `src/main/java/br/com/creditoperationprocessor/features/`
 - `src/test/java/br/com/creditoperationprocessor/`
-
-TODO: definir nomes reais de classes quando o codigo for criado.
 
 ## Dominio
 

@@ -1,0 +1,62 @@
+# Build outputs
+target/
+out/
+build/
+
+# Maven local/runtime files
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar.sha256
+
+# Java artifacts
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*
+replay_pid*
+
+# Logs and runtime dumps
+*.log
+logs/
+*.pid
+*.hprof
+
+# Spring Boot local overrides
+application-local.override.yml
+application-*.local.yml
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDE and editor metadata
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Test and coverage reports
+coverage/
+.coverage
+jacoco.exec
+
+# LocalStack and Docker local state
+localstack-data/
+.localstack/
+
+# Temporary files
+tmp/
+temp/
+.cache/
