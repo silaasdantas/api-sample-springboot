@@ -1,5 +1,7 @@
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\silas\creditoperationprocessor\features\creditoperation\processcreditoperationevent\CreditOperationEventValidatorTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\silas\creditoperationprocessor\features\creditoperation\processcreditoperationevent\CreditOperationLocalStackIntegrationTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\silas\creditoperationprocessor\features\creditoperation\processcreditoperationevent\CreditOperationStatusTransitionPolicyTest.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\silas\creditoperationprocessor\features\creditoperation\processcreditoperationevent\CreditOperationTestData.java
-C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\silas\creditoperationprocessor\features\creditoperation\processcreditoperationevent\ProcessCreditOperationEventUseCaseTest.java
+C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\CreditOperationEventValidatorTest.java
+C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\CreditOperationLocalStackIntegrationTest.java
+C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\CreditOperationStatusTransitionPolicyTest.java
+C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\CreditOperationTestData.java
+C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\ProcessCreditOperationEventConsumerTest.java
+C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\ProcessCreditOperationEventUseCaseTest.java
+C:\Users\Silas\git-repo\api-sample-springboot\src\test\java\br\com\creditoperationprocessor\features\creditoperation\processcreditoperationevent\SqsCreditOperationEventPollerTest.java

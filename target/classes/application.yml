@@ -18,6 +18,11 @@ aws:
     visibility-timeout-seconds: 60
     max-receive-count: 5
     message-retention-period-days: 4
+    polling:
+      enabled: ${SQS_POLLING_ENABLED:true}
+      wait-time-seconds: ${SQS_WAIT_TIME_SECONDS:20}
+      max-number-of-messages: ${SQS_MAX_NUMBER_OF_MESSAGES:10}
+      fixed-delay-millis: ${SQS_POLL_FIXED_DELAY_MILLIS:1000}
   dynamodb:
     credit-operation-table: credit-operation-${ENV:local}
     credit-operation-processing-table: credit-operation-processing-${ENV:local}

@@ -28,7 +28,9 @@ Decisoes definitivas:
 - Build tool: Maven.
 - Spring Boot: linha 4.1.x.
 - Nome da aplicacao: `credit-operation-processor`.
-- Package Java: `br.com.silas.creditoperationprocessor`.
+- Package Java: `br.com.creditoperationprocessor`.
+- Estrutura Java principal: `src/main/java/br/com/creditoperationprocessor/`.
+- Estrutura Java de testes: `src/test/java/br/com/creditoperationprocessor/`.
 - AWS SDK for Java 2.x via Maven BOM.
 - Tabelas DynamoDB: `credit-operation-${env}` e `credit-operation-processing-${env}`.
 - Fila principal: `sqs-monitoring-credit-operation.fifo`.

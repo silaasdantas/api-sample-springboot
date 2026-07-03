@@ -1,0 +1,65 @@
+package br.com.creditoperationprocessor.features.creditoperation.processcreditoperationevent;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import jakarta.validation.Validation;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+class ProcessCreditOperationEventUseCaseTest {
+
+    private final CreditOperationRepository repository = Mockito.mock(CreditOperationRepository.class);
+    private final ProcessCreditOperationEventUseCase useCase = new ProcessCreditOperationEventUseCase(
+            new CreditOperationEventValidator(new ObjectMapper().registerModule(new JavaTimeModule()), Validation.buildDefaultValidatorFactory().getValidator()),
+            new CreditOperationStatusTransitionPolicy(),
+            repository
+    );
+
+    @Test
+    void processesPendingEvent() {
+        when(repository.findProcessing(CreditOperationTestData.EVENT_ID)).thenReturn(Optional.empty());
+        when(repository.findCurrent(CreditOperationTestData.OPERATION_ID)).thenReturn(Optional.empty());
+
+        var status = useCase.execute(new ProcessCreditOperationEventCommand(
+                CreditOperationTestData.validPendingJson(), "message-1", "receipt-1", 1, Instant.now()));
+
+        assertThat(status).isEqualTo(ProcessingStatus.PROCESSED);
+        verify(repository).persistPendingEvent(any(), any(), any());
+    }
+
+    @Test
+    void doesNotMutateStateForDuplicateEvent() {
+        when(repository.findProcessing(CreditOperationTestData.EVENT_ID)).thenReturn(Optional.of(new CreditOperationProcessingRecord(
+                CreditOperationTestData.EVENT_ID,
+                CreditOperationTestData.CORRELATION_ID,
+                CreditOperationTestData.OPERATION_ID,
+                "cliente-123",
+                "message-1",
+                ProcessingStatus.PROCESSED,
+                Instant.now(),
+                Instant.now(),
+                Instant.now(),
+                1L,
+                1,
+                null,
+                null,
+                "hash",
+                "source",
+                Instant.now().plusSeconds(60).getEpochSecond()
+        )));
+
+        var status = useCase.execute(new ProcessCreditOperationEventCommand(
+                CreditOperationTestData.validPendingJson(), "message-1", "receipt-1", 1, Instant.now()));
+
+        assertThat(status).isEqualTo(ProcessingStatus.PROCESSED);
+        verify(repository, never()).persistPendingEvent(any(), any(), any());
+    }
+}

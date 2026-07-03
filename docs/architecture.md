@@ -24,7 +24,7 @@ Nome da aplicacao:
 
 Package base Java:
 
-- `br.com.silas.creditoperationprocessor`
+- `br.com.creditoperationprocessor`
 
 Spring Boot:
 
@@ -76,7 +76,14 @@ Os nomes abaixo sao conceituais e nao representam classes ja existentes.
 - Tratador de erro: diferencia falhas transitorias e nao recuperaveis.
 - Observabilidade: logs estruturados, metricas e tracing/correlation id.
 
-Package base definido: `br.com.silas.creditoperationprocessor`.
+Package base definido: `br.com.creditoperationprocessor`.
+
+Estrutura Java esperada:
+
+- `src/main/java/br/com/creditoperationprocessor/CreditOperationProcessorApplication.java`
+- `src/main/java/br/com/creditoperationprocessor/shared/`
+- `src/main/java/br/com/creditoperationprocessor/features/`
+- `src/test/java/br/com/creditoperationprocessor/`
 
 TODO: definir nomes reais de classes quando o codigo for criado.
 

@@ -8,7 +8,16 @@ Este documento concentra decisoes tecnicas fechadas para orientar o bootstrap e 
 - Spring Boot: linha 4.1.x.
 - Build tool: Maven.
 - Nome da aplicacao: `credit-operation-processor`.
-- Package base Java: `br.com.silas.creditoperationprocessor`.
+- Package base Java: `br.com.creditoperationprocessor`.
+
+Estrutura Java esperada:
+
+- `src/main/java/br/com/creditoperationprocessor/CreditOperationProcessorApplication.java`
+- `src/main/java/br/com/creditoperationprocessor/shared/`
+- `src/main/java/br/com/creditoperationprocessor/features/`
+- `src/test/java/br/com/creditoperationprocessor/`
+
+A pasta `silas` nao deve existir na estrutura Java.
 
 Durante o bootstrap, usar a versao patch estavel mais recente da linha Spring Boot 4.1.x disponivel.
 
@@ -134,4 +143,3 @@ No ambiente local, alarmes podem ficar apenas documentados.
 
 - Nao criar GSI no bootstrap inicial.
 - GSI por cliente fica como proposta futura, condicionada a padrao de acesso validado.
-

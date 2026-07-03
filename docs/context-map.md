@@ -14,7 +14,7 @@ O fluxo alvo e consumir mensagens de uma fila SQS FIFO, validar o contrato do ev
 - Framework: Spring Boot 4.1.x.
 - Build tool: Maven.
 - Nome da aplicacao: `credit-operation-processor`.
-- Package base Java: `br.com.silas.creditoperationprocessor`.
+- Package base Java: `br.com.creditoperationprocessor`.
 - AWS SDK: AWS SDK for Java 2.x via Maven BOM.
 - Entrada principal: consumidor de fila SQS FIFO.
 - Persistencia alvo: DynamoDB com operacao transacional.
@@ -60,7 +60,14 @@ Regras obrigatorias:
 
 ## Estrutura relevante
 
-Estrutura de codigo ainda nao criada.
+Estrutura Java esperada:
+
+- `src/main/java/br/com/creditoperationprocessor/CreditOperationProcessorApplication.java`
+- `src/main/java/br/com/creditoperationprocessor/shared/`
+- `src/main/java/br/com/creditoperationprocessor/features/`
+- `src/test/java/br/com/creditoperationprocessor/`
+
+A pasta `silas` nao deve existir na estrutura Java.
 
 Estrutura de documentacao e agentes:
 
@@ -90,10 +97,7 @@ Configuracao logica:
 - `MessageGroupId = idOperacao`
 - `MessageDeduplicationId = eventId`
 
-Ainda nao definidos:
-
-- Application class Spring Boot.
-- Consumers, handlers, services e repositories reais.
+Componentes de codigo podem evoluir conforme a implementacao, preservando o package base oficial.
 
 ## Persistencia
 
@@ -186,4 +190,3 @@ TODO: criar Maven Wrapper (`mvnw`/`mvnw.cmd`) durante o bootstrap do projeto.
 - Abra somente os arquivos necessarios para a tarefa.
 - Registre lacunas como `TODO: preencher`.
 - Peca confirmacao antes de alterar contrato de evento, estrategia de idempotencia, transicoes de status, modelagem DynamoDB, infraestrutura, dependencias ou arquitetura.
-
