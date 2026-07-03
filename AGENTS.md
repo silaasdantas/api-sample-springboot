@@ -98,4 +98,5 @@ Use a pasta `docs/` para contexto estavel do projeto e `.ai/` para procedimentos
 - Registre decisoes arquiteturais em `docs/adr/`.
 - Use `.ai/checklists/` para revisoes repetiveis.
 - Use `.ai/skills/` para procedimentos reutilizaveis.
+- Use `.ai/skills/spring-vertical-slice-structure/SKILL.md` para reorganizacao de packages ou criacao de novas features em Vertical Slice Architecture.
 - Use `.ai/agents/` para papeis especializados.
